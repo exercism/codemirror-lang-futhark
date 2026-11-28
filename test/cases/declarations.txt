@@ -1,0 +1,59 @@
+# Top-level definitions with parameters and types
+
+def is_lower (c: u8) = c >= 'a' && c <= 'z'
+let response (input: []u8): []u8 = input
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",BinaryExpression(BinaryExpression(VariableName,CompareOp,Char),AndOp,BinaryExpression(VariableName,CompareOp,Char))),ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[","]",TypeName)),")"),ReturnType(":",ArrayType("[","]",TypeName)),"=",VariableName))
+
+# Size and type parameters
+
+def sum_rows [n][m] 't (xs: [n][m]t): [n]t = xs
+
+==>
+
+Program(ValueDeclaration(def,DefName,SizeParameter("[",SizeName,"]"),SizeParameter("[",SizeName,"]"),TypeParameter(TypeVariable),ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[",VariableName,"]",ArrayType("[",VariableName,"]",TypeName))),")"),ReturnType(":",ArrayType("[",VariableName,"]",TypeName)),"=",VariableName))
+
+# Entry points, operator definitions and local definitions
+
+entry main (x: i32): i32 = x
+def (+++) (a: i32) (b: i32): i32 = a + b
+local def hidden = 1
+
+==>
+
+Program(ValueDeclaration(entry,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ReturnType(":",TypeName),"=",VariableName),ValueDeclaration(def,OperatorName("(",PlusOp,")"),ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ReturnType(":",TypeName),"=",BinaryExpression(VariableName,PlusOp,VariableName)),LocalDeclaration(local,ValueDeclaration(def,DefName,"=",Number)))
+
+# Type abbreviations, sum types and records
+
+type position = (i32, i32)
+type direction = #north | #east | #south | #west
+type opt 'a = #some a | #none
+type point = {x: f64, y: f64}
+type^ fn = i32 -> i32
+
+==>
+
+Program(TypeDeclaration(type,TypeDefinition,"=",TupleType("(",TypeName,",",TypeName,")")),TypeDeclaration(type,TypeDefinition,"=",SumType(Variant(Constructor),"|",Variant(Constructor),"|",Variant(Constructor),"|",Variant(Constructor))),TypeDeclaration(type,TypeDefinition,TypeParameter(TypeVariable),"=",SumType(Variant(Constructor,TypeName),"|",Variant(Constructor))),TypeDeclaration(type,TypeDefinition,"=",RecordType("{",RecordTypeField(FieldName,":",TypeName),",",RecordTypeField(FieldName,":",TypeName),"}")),TypeDeclaration(type,"^",TypeDefinition,"=",FunctionType(TypeName,"->",TypeName)))
+
+# Imports, modules and module types
+
+import "lib/github.com/diku-dk/sorts/merge_sort"
+open import "zip"
+module type shape = { type t val area: t -> f64 }
+module square = { def area (s: f64): f64 = s * s }
+module sorter = mk_sorter i32
+
+==>
+
+Program(ImportDeclaration(import,String),OpenDeclaration(open,ModuleImport(import,String)),ModuleTypeDeclaration(module,type,ModuleDefinition,"=",SignatureBody("{",TypeDeclaration(type,TypeDefinition),ValueSpecification(val,DefName,":",FunctionType(TypeName,"->",TypeName)),"}")),ModuleDeclaration(module,ModuleDefinition,"=",ModuleBody("{",ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ReturnType(":",TypeName),"=",BinaryExpression(VariableName,TimesOp,VariableName)),"}")),ModuleDeclaration(module,ModuleDefinition,"=",ModuleApplication(ModuleName,ModuleName)))
+
+# Attributes
+
+#[inline]
+def f (x: i32) = #[unsafe] x
+
+==>
+
+Program(Attribute,ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",Attribute,VariableName))

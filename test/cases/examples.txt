@@ -1,0 +1,76 @@
+# The track's bob example
+
+let is_lower (c: u8) = c >= 'a' && c <= 'z'
+let is_upper (c: u8) = c >= 'A' && c <= 'Z'
+let is_space (c: u8) = c == ' ' || c == '\t' || c == '\r' || c == '\n'
+
+let is_silence (input: []u8) = all is_space input
+let is_question (input: []u8) =
+  input
+  |> filter (\c -> !(is_space c))
+  |> last
+  |> (=='?')
+let is_shout (input: []u8) = !any is_lower input && any is_upper input
+
+let response (input: []u8): []u8 =
+  if is_silence input then "Fine. Be that way!" else
+  if is_question input && is_shout input then "Calm down, I know what I'm doing!" else
+  if is_question input then "Sure." else
+  if is_shout input then "Whoa, chill out!" else
+  "Whatever."
+
+==>
+
+Program(ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",BinaryExpression(BinaryExpression(VariableName,CompareOp,Char),AndOp,BinaryExpression(VariableName,CompareOp,Char))),ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",BinaryExpression(BinaryExpression(VariableName,CompareOp,Char),AndOp,BinaryExpression(VariableName,CompareOp,Char))),ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(VariableName,CompareOp,Char),OrOp,BinaryExpression(VariableName,CompareOp,Char)),OrOp,BinaryExpression(VariableName,CompareOp,Char)),OrOp,BinaryExpression(VariableName,CompareOp,Char))),ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[","]",TypeName)),")"),"=",Application(Callee(VariableName),VariableName,VariableName)),ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[","]",TypeName)),")"),"=",BinaryExpression(BinaryExpression(BinaryExpression(VariableName,PipeRightOp,Application(Callee(VariableName),ParenthesizedExpression("(",LambdaExpression("\\",VariableDefinition,"->",UnaryExpression("!",ParenthesizedExpression("(",Application(Callee(VariableName),VariableName),")"))),")"))),PipeRightOp,VariableName),PipeRightOp,RightSection("(",CompareOp,Char,")"))),ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[","]",TypeName)),")"),"=",BinaryExpression(UnaryExpression("!",Application(Callee(VariableName),VariableName,VariableName)),AndOp,Application(Callee(VariableName),VariableName,VariableName))),ValueDeclaration(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[","]",TypeName)),")"),ReturnType(":",ArrayType("[","]",TypeName)),"=",IfExpression(if,Application(Callee(VariableName),VariableName),then,String,else,IfExpression(if,BinaryExpression(Application(Callee(VariableName),VariableName),AndOp,Application(Callee(VariableName),VariableName)),then,String,else,IfExpression(if,Application(Callee(VariableName),VariableName),then,String,else,IfExpression(if,Application(Callee(VariableName),VariableName),then,String,else,String))))))
+
+# The track's robot-simulator example
+
+type position = (i32, i32)
+
+type direction = #north | #east | #south | #west
+
+type state = (position, direction)
+
+def right (s: state): state =
+  let x = s.0.0
+  let y = s.0.1
+  in
+    match (s.1)
+      case #north -> ((x, y), #east)
+      case #east  -> ((x, y), #south)
+      case #south -> ((x, y), #west)
+      case #west  -> ((x, y), #north)
+
+def left (s: state): state =
+  let x = s.0.0
+  let y = s.0.1
+  in
+    match (s.1)
+      case #north -> ((x, y), #west)
+      case #east  -> ((x, y), #north)
+      case #south -> ((x, y), #east)
+      case #west  -> ((x, y), #south)
+
+def advance (s: state): state =
+  let x = s.0.0
+  let y = s.0.1
+  in
+    match (s.1)
+      case #north -> ((x, y + 1), #north)
+      case #east  -> ((x + 1, y), #east)
+      case #south -> ((x, y - 1), #south)
+      case #west  -> ((x - 1, y), #west)
+
+def move (start: state) (instructions: []u8): state =
+  let s = loop s = start for instruction in instructions do
+    match (instruction)
+      case 'R' -> right s
+      case 'L' -> left s
+      case 'A' -> advance s
+      case _ -> assert false s
+  in
+    s
+
+==>
+
+Program(TypeDeclaration(type,TypeDefinition,"=",TupleType("(",TypeName,",",TypeName,")")),TypeDeclaration(type,TypeDefinition,"=",SumType(Variant(Constructor),"|",Variant(Constructor),"|",Variant(Constructor),"|",Variant(Constructor))),TypeDeclaration(type,TypeDefinition,"=",TupleType("(",TypeName,",",TypeName,")")),ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ReturnType(":",TypeName),"=",LetExpression(let,VariableDefinition,"=",FieldExpression(FieldExpression(VariableName,".",FieldNumber),".",FieldNumber),LetExpression(let,VariableDefinition,"=",FieldExpression(FieldExpression(VariableName,".",FieldNumber),".",FieldNumber),in,MatchExpression(match,ParenthesizedExpression("(",FieldExpression(VariableName,".",FieldNumber),")"),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")))))),ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ReturnType(":",TypeName),"=",LetExpression(let,VariableDefinition,"=",FieldExpression(FieldExpression(VariableName,".",FieldNumber),".",FieldNumber),LetExpression(let,VariableDefinition,"=",FieldExpression(FieldExpression(VariableName,".",FieldNumber),".",FieldNumber),in,MatchExpression(match,ParenthesizedExpression("(",FieldExpression(VariableName,".",FieldNumber),")"),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",VariableName,")"),",",Constructor,")")))))),ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ReturnType(":",TypeName),"=",LetExpression(let,VariableDefinition,"=",FieldExpression(FieldExpression(VariableName,".",FieldNumber),".",FieldNumber),LetExpression(let,VariableDefinition,"=",FieldExpression(FieldExpression(VariableName,".",FieldNumber),".",FieldNumber),in,MatchExpression(match,ParenthesizedExpression("(",FieldExpression(VariableName,".",FieldNumber),")"),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",BinaryExpression(VariableName,PlusOp,Number),")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",BinaryExpression(VariableName,PlusOp,Number),",",VariableName,")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",VariableName,",",BinaryExpression(VariableName,"-",Number),")"),",",Constructor,")")),MatchCase(case,Constructor,"->",Tuple("(",Tuple("(",BinaryExpression(VariableName,"-",Number),",",VariableName,")"),",",Constructor,")")))))),ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[","]",TypeName)),")"),ReturnType(":",TypeName),"=",LetExpression(let,VariableDefinition,"=",LoopExpression(loop,VariableDefinition,"=",VariableName,for,VariableDefinition,in,VariableName,do,MatchExpression(match,ParenthesizedExpression("(",VariableName,")"),MatchCase(case,Char,"->",Application(Callee(VariableName),VariableName)),MatchCase(case,Char,"->",Application(Callee(VariableName),VariableName)),MatchCase(case,Char,"->",Application(Callee(VariableName),VariableName)),MatchCase(case,Wildcard,"->",AssertExpression(assert,Boolean(false),VariableName)))),in,VariableName)))

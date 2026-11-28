@@ -1,0 +1,132 @@
+# Application binds tighter than operators
+
+def f = 2 * x + (i32.popc x % 2)
+
+==>
+
+Program(ValueDeclaration(def,DefName,"=",BinaryExpression(BinaryExpression(Number,TimesOp,VariableName),PlusOp,ParenthesizedExpression("(",BinaryExpression(Application(Callee(FieldExpression(VariableName,".",FieldName)),VariableName),TimesOp,Number),")"))))
+
+# Pipelines and sections
+
+def is_question (input: []u8) =
+  input
+  |> filter (\c -> !(is_space c))
+  |> last
+  |> (=='?')
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",ArrayType("[","]",TypeName)),")"),"=",BinaryExpression(BinaryExpression(BinaryExpression(VariableName,PipeRightOp,Application(Callee(VariableName),ParenthesizedExpression("(",LambdaExpression("\\",VariableDefinition,"->",UnaryExpression("!",ParenthesizedExpression("(",Application(Callee(VariableName),VariableName),")"))),")"))),PipeRightOp,VariableName),PipeRightOp,RightSection("(",CompareOp,Char,")"))))
+
+# Operator sections and qualified operators
+
+def f = map2 (*) xs ys |> reduce (+) 0 |> map (x +) |> merge_sort (i32.<=)
+
+==>
+
+Program(ValueDeclaration(def,DefName,"=",BinaryExpression(BinaryExpression(BinaryExpression(Application(Callee(VariableName),OperatorSection("(",TimesOp,")"),VariableName,VariableName),PipeRightOp,Application(Callee(VariableName),OperatorSection("(",PlusOp,")"),Number)),PipeRightOp,Application(Callee(VariableName),LeftSection("(",VariableName,PlusOp,")"))),PipeRightOp,Application(Callee(VariableName),ParenthesizedExpression("(",FieldExpression(VariableName,".",QualifiedOperator(CompareOp)),")")))))
+
+# Indexing, slices and arrays as arguments
+
+def f = xs[i] + ys[1:n-1] + zs[::2] + grid[r, c] + head [1, 2, 3]
+
+==>
+
+Program(ValueDeclaration(def,DefName,"=",BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(IndexExpression(VariableName,IndexOpen,VariableName,"]"),PlusOp,IndexExpression(VariableName,IndexOpen,Slice(Number,":",BinaryExpression(VariableName,"-",Number)),"]")),PlusOp,IndexExpression(VariableName,IndexOpen,Slice(":",":",Number),"]")),PlusOp,IndexExpression(VariableName,IndexOpen,VariableName,",",VariableName,"]")),PlusOp,Application(Callee(VariableName),ArrayExpression("[",Number,",",Number,",",Number,"]")))))
+
+# Field access and tuple projections
+
+def f = s.0.1 + queen.row + (.x) r
+
+==>
+
+Program(ValueDeclaration(def,DefName,"=",BinaryExpression(BinaryExpression(FieldExpression(FieldExpression(VariableName,".",FieldNumber),".",FieldNumber),PlusOp,FieldExpression(VariableName,".",FieldName)),PlusOp,Application(Callee(ProjectionSection("(",".",FieldName,")")),VariableName))))
+
+# Records
+
+def p = {x = 1, y = 2.5f64, z}
+
+==>
+
+Program(ValueDeclaration(def,DefName,"=",Record("{",RecordField(FieldName,"=",Number),",",RecordField(FieldName,"=",Float),",",RecordField(FieldName),"}")))
+
+# If expressions reach as far right as they can
+
+def sign (n: i32) = if n < 0 then -1 else if n == 0 then 0 else 1 + n
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",IfExpression(if,BinaryExpression(VariableName,CompareOp,Number),then,UnaryExpression("-",Number),else,IfExpression(if,BinaryExpression(VariableName,CompareOp,Number),then,Number,else,BinaryExpression(Number,PlusOp,VariableName)))))
+
+# Let chains with and without in
+
+def f (x: i32) =
+  let a = x + 1
+  let (b, c) = (a, a)
+  let g (y: i32): i32 = y * 2
+  in g b + c
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",LetExpression(let,VariableDefinition,"=",BinaryExpression(VariableName,PlusOp,Number),LetExpression(let,TuplePattern("(",VariableDefinition,",",VariableDefinition,")"),"=",Tuple("(",VariableName,",",VariableName,")"),LetExpression(let,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),ReturnType(":",TypeName),"=",BinaryExpression(VariableName,TimesOp,Number),in,BinaryExpression(Application(Callee(VariableName),VariableName),PlusOp,VariableName))))))
+
+# In-place updates
+
+def f (xs: *[]i32) =
+  let xs[0] = 1
+  in xs with [1] = 2
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",UniqueType("*",ArrayType("[","]",TypeName))),")"),"=",LetExpression(let,VariableName,IndexOpen,Number,"]","=",Number,in,WithExpression(VariableName,with,"[",Number,"]","=",Number))))
+
+# Loops
+
+def f (n: i64) =
+  let a = loop acc = 0 for i < n do acc + i
+  let b = loop (s, i) = (0, 0) while i < n do (s + i, i + 1)
+  in loop acc = a for x in [1, 2] do acc * x
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",LetExpression(let,VariableDefinition,"=",LoopExpression(loop,VariableDefinition,"=",Number,for,VariableDefinition,"<",VariableName,do,BinaryExpression(VariableName,PlusOp,VariableName)),LetExpression(let,VariableDefinition,"=",LoopExpression(loop,TuplePattern("(",VariableDefinition,",",VariableDefinition,")"),"=",Tuple("(",Number,",",Number,")"),while,BinaryExpression(VariableName,CompareOp,VariableName),do,Tuple("(",BinaryExpression(VariableName,PlusOp,VariableName),",",BinaryExpression(VariableName,PlusOp,Number),")")),in,LoopExpression(loop,VariableDefinition,"=",VariableName,for,VariableDefinition,in,ArrayExpression("[",Number,",",Number,"]"),do,BinaryExpression(VariableName,TimesOp,VariableName))))))
+
+# Match
+
+def f (d: direction) =
+  match d
+  case #north -> 1
+  case #east -> 2
+  case _ -> 0
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",MatchExpression(match,VariableName,MatchCase(case,Constructor,"->",Number),MatchCase(case,Constructor,"->",Number),MatchCase(case,Wildcard,"->",Number))))
+
+# Assert, coercion, ranges and holes
+
+def f (n: i64) =
+  let xs = assert (n > 0) (iota n) :> [n]i64
+  let ys = 1..<n
+  let zs = 0..2...10
+  in ???
+
+==>
+
+Program(ValueDeclaration(def,DefName,ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),"=",LetExpression(let,VariableDefinition,"=",Coercion(AssertExpression(assert,ParenthesizedExpression("(",BinaryExpression(VariableName,CompareOp,Number),")"),ParenthesizedExpression("(",Application(Callee(VariableName),VariableName),")")),":>",ArrayType("[",VariableName,"]",TypeName)),LetExpression(let,VariableDefinition,"=",RangeExpression(Number,"..<",VariableName),LetExpression(let,VariableDefinition,"=",RangeExpression(RangeExpression(Number,"..",Number),"...",Number),in,Hole("???"))))))
+
+# Lambdas with types and backtick operators
+
+def f = map (\(x: i32): i32 -> x `max` 0) xs
+
+==>
+
+Program(ValueDeclaration(def,DefName,"=",Application(Callee(VariableName),ParenthesizedExpression("(",LambdaExpression("\\",ParenthesizedPattern("(",TypedPattern(VariableDefinition,":",TypeName),")"),":",TypeName,"->",BinaryExpression(VariableName,"`",VariableName,"`",Number)),")"),VariableName)))
+
+# Numbers, characters and strings
+
+def xs = (0x7f, 0b101, 1_000, 2u64, 1.5e3f32, 3f64, '\n', "a\"b")
+
+==>
+
+Program(ValueDeclaration(def,DefName,"=",Tuple("(",Number,",",Number,",",Number,",",Number,",",Float,",",Float,",",Char,",",String,")")))

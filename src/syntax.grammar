@@ -209,13 +209,16 @@ ArrayExpression { "[" commaSep<expression> "]" }
 // because `(-x)` negates `x`.
 OperatorSection { "(" (operator | "-") ")" }
 
-LeftSection { "(" expression (operator | "-" | "`" ModuleName "`") ")" }
+LeftSection { "(" expression (operator | "-" | backtickName) ")" }
 
-RightSection { "(" (operator | "`" ModuleName "`") expression ")" }
+RightSection { "(" (operator | backtickName) expression ")" }
 
 ProjectionSection {
   "(" ("." (FieldName | FieldNumber) | "." "[" indices "]")+ ")"
 }
+
+// `x \`max\` y` calls `max` as an operator.
+backtickName { "`" (VariableName | FieldExpression) "`" }
 
 operator {
   PipeRightOp | PipeLeftOp | OrOp | AndOp | CompareOp | BitOp | ShiftOp | PlusOp | TimesOp | PowerOp
@@ -234,7 +237,7 @@ BinaryExpression {
   expression !or OrOp expression |
   expression !pipeleft PipeLeftOp expression |
   expression !piperight PipeRightOp expression |
-  expression !backtick "`" ModuleName "`" expression
+  expression !backtick backtickName expression
 }
 
 Coercion { expression !coerce ":>" type }
