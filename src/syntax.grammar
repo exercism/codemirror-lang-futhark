@@ -159,6 +159,7 @@ atom {
   ArrayExpression |
   IndexExpression |
   FieldExpression |
+  LocalOpen |
   OperatorSection |
   LeftSection |
   RightSection |
@@ -190,6 +191,9 @@ Slice { expression? ":" expression? (":" expression?)? }
 
 // `i32.<=` names the operator from the `i32` module, as in `sort (i32.<=) xs`.
 FieldExpression { atom !postfix "." (FieldName | FieldNumber | QualifiedOperator { operator | "-" }) }
+
+// `f32.(x + y)` reads the expression with the `f32` module opened.
+LocalOpen { atom !postfix "." "(" expression ")" }
 
 ParenthesizedExpression { "(" expression (":" type)? ")" }
 
