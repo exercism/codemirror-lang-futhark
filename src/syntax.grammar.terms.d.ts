@@ -1,0 +1,11 @@
+export declare const IndexOpen: number,
+  PipeRightOp: number,
+  PipeLeftOp: number,
+  OrOp: number,
+  AndOp: number,
+  CompareOp: number,
+  BitOp: number,
+  ShiftOp: number,
+  PlusOp: number,
+  TimesOp: number,
+  PowerOp: number;

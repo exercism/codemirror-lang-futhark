@@ -1,30 +1,416 @@
-@top Program { expression* }
+// Futhark.
+//
+// Futhark is not layout sensitive, so the grammar reads a file as a run of
+// declarations, and each expression runs as far to the right as it can.
+//
+// Two things here can't be said by a context-free rule, and both live in
+// `src/tokens.ts`. A `[` straight after a name or a closing bracket indexes an
+// array (`xs[i]`), while a `[` after a space starts an array literal
+// (`f [1, 2]`). And an operator is any run of operator characters, which takes
+// its precedence from its first characters, as Futhark's own parser does.
 
-@skip { LineComment | whitespace }
+@precedence {
+  postfix @left,
+  app @left,
+  prefix,
+  power @left,
+  times @left,
+  plus @left,
+  shift @left,
+  bitwise @left,
+  compare @left,
+  and @left,
+  or @left,
+  pipeleft @right,
+  piperight @left,
+  with @left,
+  backtick @left,
+  range @left,
+  coerce @left,
+  typeArrow @right,
+  sum @left,
+  low @right
+}
+
+@top Program { declaration* }
+
+@skip { whitespace | LineComment }
+
+// ── Declarations ──────────────────────────────────────────────────────────────
+
+declaration {
+  ValueDeclaration |
+  TypeDeclaration |
+  ImportDeclaration |
+  OpenDeclaration |
+  IncludeDeclaration |
+  ModuleDeclaration |
+  ModuleTypeDeclaration |
+  LocalDeclaration
+}
+
+LocalDeclaration { kw<"local"> declaration }
+
+ValueDeclaration {
+  (kw<"def"> | kw<"let"> | kw<"entry">) (DefName | OperatorName)
+  typeParameter* atomicPattern* ReturnType? "=" expression
+}
+
+OperatorName { "(" operator ")" }
+
+ReturnType { ":" type }
+
+typeParameter { TypeParameter | SizeParameter }
+
+TypeParameter { TypeVariable }
+
+SizeParameter { "[" SizeName "]" }
+
+TypeDeclaration {
+  kw<"type"> ("^" | "~")? TypeDefinition typeParameter* ("=" type)?
+}
+
+ImportDeclaration { kw<"import"> String }
+
+OpenDeclaration { kw<"open"> moduleExpression }
+
+IncludeDeclaration { kw<"include"> signatureExpression }
+
+ModuleDeclaration {
+  kw<"module"> ModuleDefinition ModuleParameter* (":" signatureExpression)? "=" moduleExpression
+}
+
+ModuleParameter { "(" ModuleDefinition ":" signatureExpression ")" }
+
+ModuleTypeDeclaration {
+  kw<"module"> kw<"type"> ModuleDefinition "=" signatureExpression
+}
+
+moduleExpression {
+  moduleAtom |
+  ModuleApplication { moduleExpression !app moduleAtom }
+}
+
+moduleAtom {
+  ModuleName |
+  ModuleBody { "{" declaration* "}" } |
+  "(" moduleExpression (":" signatureExpression)? ")"
+}
+
+ModuleName { identifier (!postfix "." identifier)* }
+
+signatureExpression {
+  ModuleName |
+  SignatureBody { "{" specification* "}" } |
+  "(" signatureExpression ")" |
+  SignatureRefinement {
+    signatureExpression !app kw<"with"> TypeName ("." TypeName)* typeParameter* "=" type
+  }
+}
+
+specification {
+  ValueSpecification |
+  TypeDeclaration |
+  IncludeDeclaration |
+  ModuleSpecification
+}
+
+ValueSpecification {
+  kw<"val"> (DefName | OperatorName) typeParameter* ":" type
+}
+
+ModuleSpecification { kw<"module"> ModuleDefinition ":" signatureExpression }
+
+// ── Expressions ───────────────────────────────────────────────────────────────
 
 expression {
-  literal
+  atom |
+  Application |
+  AssertExpression |
+  UnaryExpression |
+  BinaryExpression |
+  Coercion |
+  RangeExpression |
+  WithExpression |
+  trailingExpression
+}
+
+// These forms run to the end of whatever follows them, so `if c then a else b
+// + 1` adds one to `b`.
+trailingExpression {
+  LetExpression |
+  IfExpression |
+  LoopExpression |
+  MatchExpression |
+  LambdaExpression
+}
+
+atom {
+  literal |
+  VariableName |
+  Constructor |
+  ParenthesizedExpression |
+  Tuple |
+  Unit |
+  Record |
+  ArrayExpression |
+  IndexExpression |
+  FieldExpression |
+  OperatorSection |
+  LeftSection |
+  RightSection |
+  ProjectionSection |
+  Hole { "???" }
 }
 
 literal {
-  BooleanLiteral |
-  IntegerLiteral |  
-  FloatingPointLiteral
+  Number | Float | Char | String | Boolean { kw<"true"> | kw<"false"> }
+}
+
+// The function an application calls sits in a node of its own, so a theme can
+// colour `f` in `f x` as a call.
+Application { Callee (!app atom)+ }
+
+Callee { atom !app }
+
+// `assert c e` checks `c` and gives `e`. The checked expression may be a `let`
+// or an `if` without brackets.
+AssertExpression { kw<"assert"> !app atom !app (atom | trailingExpression) }
+
+IndexExpression { atom !postfix IndexOpen indices "]" }
+
+indices { index ("," index)* }
+
+index { expression | Slice }
+
+Slice { expression? ":" expression? (":" expression?)? }
+
+// `i32.<=` names the operator from the `i32` module, as in `sort (i32.<=) xs`.
+FieldExpression { atom !postfix "." (FieldName | FieldNumber | QualifiedOperator { operator | "-" }) }
+
+ParenthesizedExpression { "(" expression (":" type)? ")" }
+
+Tuple { "(" tupleItem ("," tupleItem)+ ","? ")" }
+
+tupleItem { expression (":" type)? }
+
+Unit { "(" ")" }
+
+Record { "{" commaSep<RecordField> "}" }
+
+RecordField { FieldName ("=" expression)? }
+
+ArrayExpression { "[" commaSep<expression> "]" }
+
+// `(+)`, `(x +)`, `(+ x)` and `(.field)`. There is no right section for `-`,
+// because `(-x)` negates `x`.
+OperatorSection { "(" (operator | "-") ")" }
+
+LeftSection { "(" expression (operator | "-" | "`" ModuleName "`") ")" }
+
+RightSection { "(" (operator | "`" ModuleName "`") expression ")" }
+
+ProjectionSection {
+  "(" ("." (FieldName | FieldNumber) | "." "[" indices "]")+ ")"
+}
+
+operator {
+  PipeRightOp | PipeLeftOp | OrOp | AndOp | CompareOp | BitOp | ShiftOp | PlusOp | TimesOp | PowerOp
+}
+
+UnaryExpression { ("-" | "!") !prefix expression }
+
+BinaryExpression {
+  expression !power PowerOp expression |
+  expression !times TimesOp expression |
+  expression !plus (PlusOp | "-") expression |
+  expression !shift ShiftOp expression |
+  expression !bitwise BitOp expression |
+  expression !compare CompareOp expression |
+  expression !and AndOp expression |
+  expression !or OrOp expression |
+  expression !pipeleft PipeLeftOp expression |
+  expression !piperight PipeRightOp expression |
+  expression !backtick "`" ModuleName "`" expression
+}
+
+Coercion { expression !coerce ":>" type }
+
+// `a..b...c` counts from `a` in steps of `b - a`. The tree reads it as a
+// range inside a range, which highlights the same.
+RangeExpression {
+  expression !range (".." | "..." | "..<" | "..>") expression
+}
+
+WithExpression {
+  expression !with kw<"with"> ("[" indices "]" | FieldName ("." FieldName)*) "=" expression
+}
+
+LetExpression {
+  kw<"let"> letBinding "=" expression (kw<"in"> !low expression | !low LetExpression)
+}
+
+letBinding {
+  pattern |
+  DefName typeParameter* atomicPattern+ ReturnType? |
+  VariableName IndexOpen indices "]"
+}
+
+IfExpression {
+  kw<"if"> expression kw<"then"> expression kw<"else"> !low expression
+}
+
+LoopExpression {
+  kw<"loop"> pattern ("=" expression)? loopForm kw<"do"> !low expression
+}
+
+loopForm {
+  kw<"for"> VariableDefinition "<" expression |
+  kw<"for"> pattern kw<"in"> expression |
+  kw<"while"> expression
+}
+
+MatchExpression { kw<"match"> expression (!low MatchCase)+ }
+
+MatchCase { kw<"case"> casePattern "->" !low expression }
+
+LambdaExpression {
+  "\\" atomicPattern+ (":" typeNoFunction)? "->" !low expression
+}
+
+// ── Patterns ──────────────────────────────────────────────────────────────────
+
+pattern { casePattern | TypedPattern }
+
+// A pattern in a `case` can't carry a type without brackets, because the type
+// would run on into the `->`.
+casePattern { atomicPattern | ConstructorPattern | literalPattern }
+
+TypedPattern { pattern !coerce ":" type }
+
+atomicPattern {
+  VariableDefinition |
+  Wildcard |
+  Unit |
+  ParenthesizedPattern { "(" pattern ")" } |
+  TuplePattern { "(" pattern ("," pattern)+ ")" } |
+  RecordPattern { "{" commaSep<RecordPatternField> "}" } |
+  Constructor
+}
+
+RecordPatternField { FieldName (("=" pattern) | (":" type))? }
+
+ConstructorPattern { Constructor (!app (atomicPattern | literalPattern))+ }
+
+literalPattern { literal | NegativeLiteral { "-" (Number | Float) } }
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type { typeNoFunction | FunctionType | SumType }
+
+typeNoFunction {
+  typeAtom |
+  TypeApplication |
+  ArrayType |
+  UniqueType |
+  ExistentialType
+}
+
+typeAtom {
+  TypeName |
+  QualifiedType |
+  TupleType { "(" type ("," type)+ ")" } |
+  Unit |
+  RecordType { "{" commaSep<RecordTypeField> "}" } |
+  ParenthesizedType { "(" type ")" }
+}
+
+QualifiedType { ModuleName !postfix "." TypeName }
+
+RecordTypeField { FieldName ":" type }
+
+TypeApplication { (TypeName | QualifiedType) (!app (typeAtom | "[" dimension? "]"))+ }
+
+ArrayType { "[" dimension? "]" !prefix typeNoFunction }
+
+dimension { SizeName | Number }
+
+UniqueType { "*" !prefix typeNoFunction }
+
+ExistentialType { "?" ("[" SizeName "]")+ "." typeNoFunction }
+
+FunctionType {
+  (typeNoFunction | SumType | NamedParameter { "(" VariableDefinition ":" type ")" })
+  !typeArrow "->" type
+}
+
+SumType { Variant (!sum "|" Variant)* }
+
+Variant { Constructor (!app typeAtom)* }
+
+// ── Names ─────────────────────────────────────────────────────────────────────
+
+VariableName { identifier }
+VariableDefinition { identifier }
+DefName { identifier }
+TypeName { identifier }
+TypeDefinition { identifier }
+SizeName { identifier }
+FieldName { identifier }
+ModuleDefinition { identifier }
+
+Wildcard { @specialize<identifier, "_"> }
+
+commaSep<content> { (content ("," content)* ","?)? }
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+
+@external tokens indexOpen from "./tokens" { IndexOpen }
+
+@external tokens operators from "./tokens" {
+  PipeRightOp, PipeLeftOp, OrOp, AndOp, CompareOp, BitOp, ShiftOp, PlusOp, TimesOp, PowerOp
 }
 
 @tokens {
-  whitespace { @whitespace+ }  
-  digit { @digit }
+  whitespace { @whitespace+ }
 
-  IntegerLiteral { digit+ }
+  LineComment { "--" ![\n]* }
 
-  FloatingPointLiteral { digit+ "." digit+ }
+  identifier { $[a-zA-Z_] $[a-zA-Z0-9_']* }
 
-  BooleanLiteral { "true" | "false" }
+  Constructor { "#" $[a-zA-Z_] $[a-zA-Z0-9_']* }
 
-  @precedence { FloatingPointLiteral, IntegerLiteral }
+  TypeVariable { "'" $[\^~]? $[a-zA-Z_] $[a-zA-Z0-9_']* }
 
-  LineComment { "//" ![\n]* }
+  digits { @digit (@digit | "_")* }
+
+  Number {
+    ("0" $[xX] $[0-9a-fA-F_]+ | "0" $[bB] $[01_]+ | digits) ($[iu] ("8" | "16" | "32" | "64"))?
+  }
+
+  floatSuffix { "f" ("16" | "32" | "64") }
+
+  exponent { $[eE] $[+\-]? @digit+ }
+
+  Float {
+    digits ("." digits exponent? | exponent) floatSuffix? |
+    digits floatSuffix
+  }
+
+  FieldNumber { @digit+ }
+
+  escape { "\\" (_ | "u{" $[0-9a-fA-F]+ "}" | "x" $[0-9a-fA-F] $[0-9a-fA-F]) }
+
+  Char { "'" (![\\'\n] | escape) "'" }
+
+  String { '"' (![\\"\n] | escape)* '"' }
+
+  "(" ")" "[" "]" "{" "}"
+  "," ":" ":>" "." ".." "..." "..<" "..>" "=" "->" "\\" "`" "-" "!" "<" "*" "|" "^" "~" "?" "???"
+
+  @precedence { Float, Number }
+
+  @precedence { LineComment, "-" }
 }
 
 @detectDelim
