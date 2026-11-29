@@ -107,6 +107,11 @@ This starts a [Vite](https://vite.dev/) dev server (usually at http://localhost:
 The `#editor` element holds some sample source code, which you can change, and the grammar in `src/syntax.grammar` highlights it.
 Any change to the grammar refreshes the page.
 
+## Building
+
+Run `bun run prepare` to build the package into `dist/`.
+It runs Rollup under Bun's runtime, because one of the Rollup plugins doesn't load in recent versions of Node.
+
 ## Testing
 
 The `test/cases` directory holds the grammar tests, and `test/completion.test.ts` and `test/editor.test.ts` test the completion, highlighting, indentation and folding.
@@ -117,4 +122,5 @@ Keep each test case file small and focused on one aspect of the grammar.
 
 ## Publishing
 
-Run `bun publish` to publish the plugin to NPM.
+To publish a new version, set `version` in `package.json`, commit it, and push a tag of `v` followed by that version (for example `v1.0.0`).
+The publish workflow then builds and tests the package and publishes it to npm.
