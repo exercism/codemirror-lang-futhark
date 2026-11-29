@@ -5,7 +5,7 @@
 This package gives the CodeMirror 6 editor a Lezer grammar for Futhark, with highlighting, indentation, folding and autocompletion.
 Exercism uses it in the in-browser editor for the Futhark track.
 
-⚠️ To ensure that the package can be integrated on the Exercism website, don't change the packages' versions:
+⚠️ Keep the versions of these dependencies as they are, so that the package works on the Exercism website:
 
 ```json
 "@codemirror/language": "^6.10.1",
@@ -47,7 +47,7 @@ new EditorView({
 ## How the grammar reads Futhark
 
 Futhark has no layout rule, so the grammar reads a file as a run of declarations.
-An `if`, `let`, `loop`, `match` or lambda runs as far to the right as it can.
+An `if`, `let`, `loop`, `match` or lambda extends as far as it can.
 
 Two things need the tokenizer in `src/tokens.ts`.
 
@@ -70,7 +70,7 @@ Two things need the tokenizer in `src/tokens.ts`.
 
 ## Structure
 
-The repo's source files are defined in [TypeScript](https://www.typescriptlang.org/).
+The repo's source files are written in [TypeScript](https://www.typescriptlang.org/).
 
 The repo is structured as follows:
 
@@ -103,9 +103,9 @@ Run `bun install` to install all dependencies.
 ## Developing
 
 To help with development, run `bun run dev`.
-This will start a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders the `index.html` file.
-The `#editor` element gets populated with some sample source code of your choosing and then it will get transformed by the grammar defined in `src/syntax.grammar`.
-Any changes to the grammar will auto-refresh the dev server's rendered contents.
+This starts a [Vite](https://vite.dev/) dev server (usually at http://localhost:5173/) that renders `index.html`.
+The `#editor` element holds some sample source code, which you can change, and the grammar in `src/syntax.grammar` highlights it.
+Any change to the grammar refreshes the page.
 
 ## Testing
 
@@ -113,7 +113,7 @@ The `test/cases` directory holds the grammar tests, and `test/completion.test.ts
 The grammar uses the tokenizer in `src/tokens.ts`, so the tests use the built package.
 Run `bun run test` to build it and run the tests.
 
-Note: test (case) files should be relatively small and focus on a single aspect of a grammar.
+Keep each test case file small and focused on one aspect of the grammar.
 
 ## Publishing
 
